@@ -1,4 +1,4 @@
-name: Auto Extract & Build APK
+name: Auto Extract & Build APK v8
 
 on:
   push:
@@ -20,9 +20,11 @@ jobs:
             unzip -o "$z" -d extracted_zip
           done
           if [ -d "extracted_zip/android_project" ]; then
-            cp -rn extracted_zip/android_project/* . || true
-          elif [ -d "extracted_zip" ]; then
-            cp -rn extracted_zip/* . || true
+            mkdir -p android_project
+            cp -r extracted_zip/android_project/* android_project/ || true
+          elif [ -f "extracted_zip/build.gradle" ]; then
+            mkdir -p android_project
+            cp -r extracted_zip/* android_project/ || true
           fi
 
       - name: Set up JDK 17
@@ -37,7 +39,7 @@ jobs:
           echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> $GITHUB_ENV
           mkdir -p "$SDK_DIR/licenses"
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          printf "8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481\n24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$SDK_DIR/licenses/android-sdk-license" || true
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
@@ -47,15 +49,15 @@ jobs:
       - name: Build Debug APK
         run: |
           if [ -f "android_project/build.gradle" ]; then
-            gradle -p android_project assembleDebug --no-daemon
+            gradle -p android_project assembleDebug --stacktrace --no-daemon
           else
-            gradle assembleDebug --no-daemon
+            gradle assembleDebug --stacktrace --no-daemon
           fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: creative-ai-library-apk
+          name: creative-ai-library-apk-v8.0.0
           path: |
             android_project/app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/app-debug.apk
