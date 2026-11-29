@@ -1,3 +1,4 @@
+
 name: Build Android APK
 
 on:
@@ -12,10 +13,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -28,31 +29,44 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: latest
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
-      - name: Extract project
+      - name: Extract project ZIP
         run: |
-          ZIP_FILE=$(find . -maxdepth 1 -name '*.zip' -print -quit)
-          test -n "$ZIP_FILE"
+          set -e
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: ZIP file not found"
+            exit 1
+          fi
           mkdir extracted
           unzip -q "$ZIP_FILE" -d extracted
-          PROJECT_DIR=$(dirname "$(find extracted -name package.json -print -quit)")
-          test -f "$PROJECT_DIR/package.json"
+          PROJECT_DIR=$(dirname "$(find extracted -type f -name package.json -print -quit)")
+          if [ ! -f "$PROJECT_DIR/package.json" ]; then
+            echo "ERROR: package.json not found"
+            exit 1
+          fi
           cp -a "$PROJECT_DIR"/. .
 
       - name: Install dependencies
         run: |
           npm install
-          npm install @capacitor/android@^7.4.3
+          npm install @capacitor/android@^7
 
       - name: Create Android project
         run: npx cap add android
 
-      - name: Set app version 8
+      - name: Set application version 8
         run: |
-          sed -i 's/versionCode 1/versionCode 8/' android/app/build.gradle
-          sed -i 's/versionName "1.0"/versionName "8.0.0"/' android/app/build.gradle
+          sed -i -E 's/versionCode[[:space:]]+[0-9]+/versionCode 8/' android/app/build.gradle
+          sed -i -E 's/versionName[[:space:]]+"[^"]+"/versionName "8.0.0"/' android/app/build.gradle
 
-      - name: Sync Android
+      - name: Sync Capacitor
         run: npx cap sync android
 
       - name: Build APK
@@ -66,3 +80,4 @@ jobs:
         with:
           name: Creative-AI-Library-APK-v8
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
